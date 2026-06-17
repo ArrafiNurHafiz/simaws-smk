@@ -1,0 +1,44 @@
+import { Router } from "express";
+import authRoutes from "./auth.route.js";
+import s3Routes from "./s3.route.js";
+import ec2Routes from "./ec2.route.js";
+import vpcRoutes from "./vpc.route.js";
+import rdsRoutes from "./rds.route.js";
+import lambdaRoutes from "./lambda.route.js";
+import cloudwatchRoutes from "./cloudwatch.route.js";
+import sqsRoutes from "./sqs.route.js";
+import gradingRoutes from "./grading.route.js";
+import iamRoutes from "./iam.route.js";
+import linuxRoutes from "./linux.route.js";
+import moduleRoutes from "./module.route.js";
+import userRoutes from "./user.route.js";
+import classRoutes from "./class.route.js";
+import notificationRoutes from "./notification.route.js";
+import assignmentRoutes from "./assignment.route.js";
+import adminRoutes from "./admin.route.js";
+import teacherRoutes from "./teacher.route.js";
+import studentRoutes from "./student.route.js";
+
+const router = Router();
+
+router.use("/auth", authRoutes);
+router.use("/s3", s3Routes);
+router.use("/ec2", ec2Routes);
+router.use("/vpc", vpcRoutes);
+router.use("/rds", rdsRoutes);
+router.use("/lambda", lambdaRoutes);
+router.use("/cloudwatch", cloudwatchRoutes);
+router.use("/sqs", sqsRoutes);
+router.use("/grading", gradingRoutes);
+router.use("/iam", iamRoutes);
+router.use("/linux", linuxRoutes);
+router.use("/modules", moduleRoutes);
+router.use("/users", userRoutes);
+router.use("/classes", classRoutes);
+router.use("/notifications", notificationRoutes);
+router.use("/assignments", assignmentRoutes);
+router.use("/admin", adminRoutes);
+router.use("/teacher", teacherRoutes);
+router.use("/student", studentRoutes);
+
+export default router;

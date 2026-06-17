@@ -1,0 +1,311 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPERADMIN
+  GURU
+  SISWA
+}
+
+enum AssignmentType {
+  ESSAY
+  MULTIPLE_CHOICE
+  PRACTICE
+  AWS_SERVICE
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  GRADED
+  LATE
+}
+
+enum ProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum SessionStatus {
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum AwsResourceStatus {
+  RUNNING
+  STOPPED
+  TERMINATED
+  PENDING
+}
+
+enum ValidatorType {
+  EQUAL
+  CONTAINS
+  REGEX
+  JSON_PATH
+  STATUS_CODE
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  email     String   @unique
+  password  String
+  role      UserRole @default(SISWA)
+  avatar    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  classes     Class[]          @relation("TeacherClasses")
+  memberships ClassMember[]
+  submissions Submission[]
+  progress    StudentProgress[]
+  sessions    LinuxSession[]
+  resources   AwsResource[]
+  auditLogs   AuditLog[]
+  achievements Achievement[]
+  notifications Notification[]
+  pasteAttempts PasteAttempt[]
+
+  @@map("users")
+}
+
+model Class {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  code        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  teacherId String @map("teacher_id") @db.Uuid
+  teacher   User   @relation("TeacherClasses", fields: [teacherId], references: [id])
+
+  members     ClassMember[]
+  modules     Module[]
+  assignments Assignment[]
+
+  @@index([teacherId])
+  @@map("classes")
+}
+
+model ClassMember {
+  id       String   @id @default(uuid()) @db.Uuid
+  joinedAt DateTime @default(now()) @map("joined_at")
+
+  classId String @map("class_id") @db.Uuid
+  userId  String @map("user_id") @db.Uuid
+  class   Class  @relation(fields: [classId], references: [id])
+  user    User   @relation(fields: [userId], references: [id])
+
+  @@unique([classId, userId])
+  @@index([classId])
+  @@index([userId])
+  @@map("class_members")
+}
+
+model Module {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String
+  description String?
+  content     String   @db.Text
+  level       Int      @default(1)
+  order       Int      @default(0)
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  classId               String? @map("class_id") @db.Uuid
+  class                 Class?  @relation(fields: [classId], references: [id])
+  prerequisiteModuleId  String? @map("prerequisite_module_id") @db.Uuid
+  prerequisiteModule    Module? @relation("ModulePrerequisite", fields: [prerequisiteModuleId], references: [id])
+  dependentModules      Module[] @relation("ModulePrerequisite")
+
+  assignments   Assignment[]
+  studentProgress StudentProgress[]
+
+  @@index([classId])
+  @@index([prerequisiteModuleId])
+  @@index([level, order])
+  @@map("modules")
+}
+
+model Assignment {
+  id          String         @id @default(uuid()) @db.Uuid
+  title       String
+  description String?
+  type        AssignmentType @default(PRACTICE)
+  points      Int            @default(100)
+  deadline    DateTime?
+  timeLimit   Int?
+  isPublished Boolean        @default(false)
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  classId  String  @map("class_id") @db.Uuid
+  moduleId String? @map("module_id") @db.Uuid
+  class    Class   @relation(fields: [classId], references: [id])
+  module   Module? @relation(fields: [moduleId], references: [id])
+
+  validators AssignmentValidator[]
+  submissions Submission[]
+  pasteAttempts PasteAttempt[]
+
+  @@index([classId])
+  @@index([moduleId])
+  @@map("assignments")
+}
+
+model AssignmentValidator {
+  id            String        @id @default(uuid()) @db.Uuid
+  type          ValidatorType @default(EQUAL)
+  targetPath    String
+  expectedValue String        @db.Text
+  hint1         String?
+  hint2         String?
+  hint3         String?
+
+  assignmentId String @map("assignment_id") @db.Uuid
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+
+  @@index([assignmentId])
+  @@map("assignment_validators")
+}
+
+model Submission {
+  id          String           @id @default(uuid()) @db.Uuid
+  status      SubmissionStatus @default(DRAFT)
+  score       Int?
+  attempts    Int              @default(0)
+  hintUsed    Int              @default(0)
+  submittedAt DateTime         @default(now()) @map("submitted_at")
+  gradedAt    DateTime?        @map("graded_at")
+
+  assignmentId String @map("assignment_id") @db.Uuid
+  userId       String @map("user_id") @db.Uuid
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  user         User       @relation(fields: [userId], references: [id])
+
+  @@unique([assignmentId, userId])
+  @@index([assignmentId])
+  @@index([userId])
+  @@map("submissions")
+}
+
+model StudentProgress {
+  id          String         @id @default(uuid()) @db.Uuid
+  status      ProgressStatus @default(NOT_STARTED)
+  completedAt DateTime?      @map("completed_at")
+  score       Int?
+
+  userId   String @map("user_id") @db.Uuid
+  moduleId String @map("module_id") @db.Uuid
+  user     User   @relation(fields: [userId], references: [id])
+  module   Module @relation(fields: [moduleId], references: [id])
+
+  @@unique([userId, moduleId])
+  @@index([userId])
+  @@index([moduleId])
+  @@map("student_progress")
+}
+
+model LinuxSession {
+  id          String        @id @default(uuid()) @db.Uuid
+  containerId String?
+  startedAt   DateTime      @default(now()) @map("started_at")
+  endedAt     DateTime?     @map("ended_at")
+  status      SessionStatus @default(ACTIVE)
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id])
+
+  pasteAttempts PasteAttempt[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("linux_sessions")
+}
+
+model AwsResource {
+  id          String            @id @default(uuid()) @db.Uuid
+  type        String
+  name        String
+  config      Json              @default("{}")
+  status      AwsResourceStatus @default(PENDING)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  terminatedAt DateTime?        @map("terminated_at")
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@map("aws_resources")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  action       String
+  resourceType String
+  resourceId   String?
+  detail       Json?
+  ip           String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Achievement {
+  id        String   @id @default(uuid()) @db.Uuid
+  badgeCode String
+  earnedAt  DateTime @default(now()) @map("earned_at")
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([userId, badgeCode])
+  @@index([userId])
+  @@map("achievements")
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model PasteAttempt {
+  id          String   @id @default(uuid()) @db.Uuid
+  attemptedAt DateTime @default(now()) @map("attempted_at")
+
+  userId       String     @map("user_id") @db.Uuid
+  sessionId    String?    @map("session_id") @db.Uuid
+  assignmentId String?    @map("assignment_id") @db.Uuid
+  user         User       @relation(fields: [userId], references: [id])
+  session      LinuxSession? @relation(fields: [sessionId], references: [id])
+  assignment   Assignment?   @relation(fields: [assignmentId], references: [id])
+
+  @@index([userId])
+  @@index([sessionId])
+  @@map("paste_attempts")
+}
